@@ -255,7 +255,7 @@ OFFICIAL_DOMAINS = ["vietcombank.com.vn", "bidv.com.vn", "vietinbank.vn",
                     "agribank.com.vn", "techcombank.com.vn", "mbbank.com.vn",
                     "acb.com.vn", "vpbank.com.vn", "tpb.vn",
                     "sacombank.com.vn", "hdbank.com.vn", "vib.com.vn",
-                    "gov.vn", "momo.vn", "zalopay.vn", "shopee.vn",
+                    "dichvucong.gov.vn", "baohiemxahoi.gov.vn", "mps.gov.vn", "moj.gov.vn", "moh.gov.vn", "moet.gov.vn", "gdt.gov.vn", "customs.gov.vn", "momo.vn", "zalopay.vn", "shopee.vn",
                     "lazada.vn", "tiki.vn"]
 
 
