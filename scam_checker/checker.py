@@ -426,6 +426,53 @@ ADVICE = [
 ]
 
 
+VN_MOBILE_PREFIXES = {"032","033","034","035","036","037","038","039","052",
+                      "055","056","058","059","070","076","077","078","079",
+                      "081","082","083","084","085","086","088","089","090",
+                      "091","092","093","094","096","097","098","099"}
+
+
+def check_phone_or_account(value):
+    """Check a phone number or bank account number for odd signs.
+
+    Local pattern check only: no database lookup, cannot prove who owns
+    the number. Returns level, score, signals and advice.
+    """
+    raw = str(value).strip()
+    digits = re.sub(r"\D", "", raw)
+    found, score = [], 0
+    def add(signal, weight, explanation):
+        nonlocal score
+        found.append({"signal": signal, "explanation": explanation})
+        score += weight
+    if raw.startswith("+") and not digits.startswith("84"):
+        add("foreign_number", 25,
+            "Số nước ngoài. Cơ quan, ngân hàng Việt Nam không gọi từ số nước ngoài để yêu cầu chuyển tiền.")
+    if digits.startswith("1900") or digits.startswith("1800"):
+        add("premium_number", 20,
+            "Đầu số tổng đài tính phí. Kiểm tra đúng số tổng đài chính thức trước khi gọi lại.")
+    if len(digits) == 10 and digits.startswith("0"):
+        if digits[:3] not in VN_MOBILE_PREFIXES:
+            add("unknown_prefix", 25,
+                "Đầu số di động không thuộc các nhà mạng quen thuộc ở Việt Nam.")
+    elif len(digits) in (11, 12) and digits.startswith("84"):
+        if "0" + digits[2:4] not in VN_MOBILE_PREFIXES:
+            add("unknown_prefix", 20, "Đầu số sau mã +84 trông lạ.")
+    if len(set(digits)) <= 2 and len(digits) >= 8:
+        add("repeated_digits", 20,
+            "Số lặp lại bất thường, hay gặp ở số giả hoặc số rác.")
+    if digits in ("0123456789", "0987654321", "1234567890"):
+        add("sequential_digits", 25, "Dãy số liên tục, gần như chắc chắn không phải số thật của cơ quan hay ngân hàng.")
+    if 8 <= len(digits) <= 19 and not (len(digits) == 10 and digits.startswith("0")):
+        add("account_like", 10,
+            "Trông giống số tài khoản. Công cụ không tra được chủ tài khoản, hãy đối chiếu tên người nhận hiện trong ứng dụng ngân hàng trước khi chuyển.")
+    if len(digits) < 8:
+        add("too_short", 15, "Số quá ngắn, không giống số điện thoại hay tài khoản đầy đủ.")
+    score = min(score, 100)
+    level = "high" if score >= 40 else "suspicious" if score >= 10 else "low"
+    return {"level": level, "score": score, "signals": found, "advice": ADVICE}
+
+
 def _normalize(text):
     text = unicodedata.normalize("NFC", str(text)).lower()
     return re.sub(r"\s+", " ", text)
