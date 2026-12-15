@@ -350,6 +350,10 @@ def _obfuscation_signals(text):
                                      "Đừng bấm vào khi chưa rõ nguồn."})
         score += 25
     raw = str(text)
+    if any(ord(c) in (0x200b,0x200c,0x200d,0x2060,0xfeff) or 0xE0000 <= ord(c) <= 0xE007F for c in raw):
+        found.append({"signal": "invisible_unicode",
+                      "explanation": "Tin nhắn chứa ký tự vô hình chèn giữa chữ, dấu hiệu cố tình lách bộ lọc."})
+        score += 25
     symbols = sum(1 for c in raw if not c.isalnum() and not c.isspace())
     if len(raw) >= 30 and symbols / max(len(raw), 1) > 0.18:
         found.append({"signal": "heavy_obfuscation",
@@ -422,6 +426,40 @@ SCENARIOS = [
      35, "Cờ bạc mạng: cá độ, nhà cái, tài xỉu, xổ số, casino là hoạt động bị cấm và thường kèm lừa đảo nạp tiền không rút được."),
     (r"(khuyen mai|hoan tra|tang).*(nap dau|nap tien|nap.*rut)",
      35, "Khuyến mãi nạp đầu, hoàn trả khi nạp là mồi của trang cờ bạc/lừa đảo, nạp vào thường không rút ra được."),
+    (r"(bat coc|cach ly|o yen trong phong|tat lien lac).*(gia dinh|chuoc|dieu tra)",
+     45, "Bắt cóc online: ép cách ly, cấm liên lạc rồi đòi tiền chuộc. Gọi ngay người thân qua số đã lưu và báo công an."),
+    (r"(vneid|so do|tro cap|bao hiem xa hoi).*(cai app|tich hop|otp|quet khuon mat|link)",
+     40, "Giả cán bộ tích hợp VNeID/sổ đỏ/trợ cấp qua app lạ, OTP, quét khuôn mặt là dấu hiệu lừa đảo."),
+    (r"(diem thuong|doi qua|doi iphone).*(dang nhap|link|het han)",
+     35, "SMS đổi điểm thưởng chứa link đăng nhập là chiêu giả ngân hàng, ngân hàng không gửi link kiểu này."),
+    (r"(sinh trac hoc).*(link|cap nhat.*link|khoa tai khoan)",
+     40, "Cập nhật sinh trắc học chỉ làm trong ứng dụng ngân hàng chính thức, không qua link trong tin nhắn."),
+    (r"(binh chon|khao sat).*(dang nhap|otp|mat khau|link)",
+     40, "Link bình chọn/khảo sát bắt đăng nhập lại là chiêu chiếm tài khoản."),
+    (r"(lay lai tai khoan|khoi phuc tai khoan).*(phi|ma xac thuc|mat khau|gift card)",
+     40, "Hỗ trợ lấy lại tài khoản thu phí và xin mã là lừa đảo, khôi phục thật làm miễn phí trong ứng dụng."),
+    (r"(gui.*nhan.*gap doi|nhan lai gap doi|airdrop|claim).*(btc|usdt|crypto|vi|seed)",
+     45, "Gửi tiền điện tử nhận gấp đôi, claim airdrop, xin cụm từ khôi phục ví là lừa đảo."),
+    (r"(seed phrase|cum tu khoi phuc|connect vi|ky xac nhan.*vi|approve.*vi)",
+     45, "Không bao giờ gửi cụm từ khôi phục ví hay ký xác nhận ví lạ, mất toàn bộ tiền trong ví."),
+    (r"(cho thue tai khoan|muon tai khoan|ban tai khoan|cho thue sim|nhan tien ho|chuyen tiep.*giu.*%)",
+     45, "Cho thuê tài khoản, SIM, nhận chuyển tiền hộ là tiếp tay rửa tiền, có thể bị truy cứu."),
+    (r"(gui anh|anh nhay cam|video.*nhay cam).*(chuyen tien|gui cho ban be|gui cho gia dinh)",
+     45, "Tống tiền bằng ảnh nhạy cảm thật hoặc ghép AI. Không chuyển tiền, lưu chứng cứ và báo công an."),
+    (r"(shipper|giao hang|goi hoi vien|dang ky nham).*(huy|otp|internet banking|link|tru.*trieu)",
+     40, "Giả shipper rồi báo đăng ký nhầm gói hội viên, dẫn link hủy để lấy OTP là chiêu lừa đảo mới."),
+    (r"(chuyen nham|hoan.*tai khoan nay|tien.*vao tai khoan).*(gap|de doa|cho vay)",
+     35, "Chuyển nhầm tiền rồi ép hoàn vào tài khoản khác hoặc biến thành khoản vay nặng lãi, liên hệ ngân hàng xử lý."),
+    (r"(lay lai tien da mat|thu hoi tien|da thu hoi).*(phi xu ly|phi.*giai ngan|nop phi)",
+     40, "Giả cơ quan thu hồi tiền đã mất, bắt nộp phí trước là lừa đảo lần hai."),
+    (r"(tro nang|accessibility).*(bat|cap quyen|cai app|mo khoa)",
+     45, "Bật quyền Trợ năng cho ứng dụng lạ giúp kẻ lừa đảo tự thao tác điện thoại và lấy tiền."),
+    (r"(nang cap esim|doi sim|cap nhat sim).*(ma xac thuc|otp|khoa so)",
+     40, "Giả nhà mạng nâng cấp eSIM xin mã xác thực là chiêu chiếm số điện thoại."),
+    (r"(bao do visa|bao dau|combo.*giam 50|ve.*gia re).*(coc|phi|ho chieu)",
+     35, "Visa bao đậu, combo du lịch rẻ bất thường bắt đặt cọc vào tài khoản cá nhân là rủi ro lừa đảo."),
+    (r"(giftcode|kim cuong|quan huy|tai khoan vip).*(dang nhap|otp|phi|mien phi)",
+     35, "Tặng giftcode, vật phẩm game miễn phí bắt đăng nhập web lạ là chiêu chiếm tài khoản game."),
     (r"(vay online|duyet.*5 phut).*(phi ho so|dong phi truoc)",
      35, "Vay duyệt siêu nhanh nhưng bắt đóng phí hồ sơ trước là dấu hiệu lừa đảo cho vay."),
 ]
