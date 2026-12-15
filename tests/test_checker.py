@@ -78,6 +78,17 @@ class CheckMessageTest(unittest.TestCase):
         self.assertIn("strange_domain", names)
         self.assertIn("heavy_obfuscation", names)
 
+    def test_lookalike_official_domains_are_high(self):
+        for domain in ["vietcornbank.com.vn", "vietcombankk.com",
+                       "vietcom-bank.com", "dichvucong-gov.vn",
+                       "vietcombank.com.vn.evil.xyz", "momo-wallet.xyz"]:
+            result = check_message("Đăng nhập tại " + domain)
+            self.assertEqual(result["level"], "high", domain)
+        self.assertEqual(
+            check_message("Thông báo tại vietcombank.com.vn")["level"], "low")
+        self.assertEqual(
+            check_message("Cổng dichvucong.gov.vn")["level"], "low")
+
     def test_advice_always_present(self):
         self.assertTrue(check_message("Xin chào")["advice"])
 

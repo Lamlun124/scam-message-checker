@@ -247,6 +247,71 @@ def _squash(text):
     return re.sub(r"[^a-z0-9]", "", text)
 
 
+BRANDS = ["vietcombank", "bidv", "vietinbank", "agribank", "techcombank",
+          "mbbank", "acb", "vpbank", "sacombank", "hdbank", "vib", "tpbank",
+          "momo", "zalopay", "shopee", "lazada", "tiki", "dichvucong",
+          "baohiemxahoi", "viettel", "vinaphone", "mobifone"]
+OFFICIAL_DOMAINS = ["vietcombank.com.vn", "bidv.com.vn", "vietinbank.vn",
+                    "agribank.com.vn", "techcombank.com.vn", "mbbank.com.vn",
+                    "acb.com.vn", "vpbank.com.vn", "tpb.vn",
+                    "sacombank.com.vn", "hdbank.com.vn", "vib.com.vn",
+                    "gov.vn", "momo.vn", "zalopay.vn", "shopee.vn",
+                    "lazada.vn", "tiki.vn"]
+
+
+def _is_official_domain(domain):
+    d = domain.lower().strip(".")
+    return any(d == o or d.endswith("." + o) for o in OFFICIAL_DOMAINS)
+
+
+def _edit_distance(a, b):
+    if abs(len(a) - len(b)) > 2:
+        return 99
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[-1] + 1,
+                           prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def _lookalike_signals(text):
+    found, score = [], 0
+    raw = str(text)
+    if re.search(r"https?://[^/\s]*@", raw, re.IGNORECASE):
+        found.append({"signal": "at_sign_link_trick",
+                      "explanation": "Link dùng dấu @ để giấu tên miền thật phía sau, "
+                                     "phần phía trước chỉ là mồi giống trang chính thống."})
+        score += 40
+    domains = DOMAIN_RE.findall(raw)
+    for domain in domains:
+        d = domain.lower()
+        if _is_official_domain(d):
+            continue
+        squashed = re.sub(r"[^a-z0-9]", "", d)
+        hit = None
+        for brand in BRANDS:
+            if brand in squashed:
+                hit = brand
+                break
+            for label in re.split(r"[^a-z0-9]+", d):
+                if len(label) >= 4 and _edit_distance(label, brand) <= 2:
+                    hit = brand
+                    break
+            if hit:
+                break
+        if hit:
+            found.append({"signal": "lookalike_official_domain",
+                          "explanation": "Tên miền gần giống thương hiệu/trang chính thống "
+                                         "nhưng không phải tên miền chính thức. "
+                                         "Đây là kiểu giả mạo rất phổ biến."})
+            score += 40
+            break
+    return found, score
+
+
 def _obfuscation_signals(text):
     found = []
     score = 0
@@ -259,16 +324,8 @@ def _obfuscation_signals(text):
     defanged = re.sub(r"hxxps?", "https", str(text), flags=re.IGNORECASE)
     defanged = defanged.replace("[.]", ".").replace("(.)", ".")
     defanged = re.sub(r"\s+dot\s+", ".", defanged, flags=re.IGNORECASE)
-    official = re.search(
-        r"(?:[a-z0-9-]+\.)*(?:vietcombank\.com\.vn|bidv\.com\.vn|"
-        r"vietinbank\.vn|agribank\.com\.vn|techcombank\.com\.vn|"
-        r"mbbank\.com\.vn|acb\.com\.vn|vpbank\.com\.vn|tpb\.vn|"
-        r"sacombank\.com\.vn|hdbank\.com\.vn|vib\.com\.vn|"
-        r"gov\.vn|momo\.vn|zalopay\.vn|shopee\.vn|lazada\.vn|tiki\.vn)\b",
-        defanged, re.IGNORECASE)
     strange = DOMAIN_RE.search(defanged)
-    if strange and not (official and official.group(0).lower() in strange.group(0).lower()
-                        or official and strange.group(0).lower().endswith(official.group(0).lower())):
+    if strange and not _is_official_domain(strange.group(0)):
         found.append({"signal": "strange_domain",
                       "explanation": "Có đường link/tên miền lạ trong tin nhắn. "
                                      "Đừng bấm vào khi chưa rõ nguồn."})
@@ -280,6 +337,9 @@ def _obfuscation_signals(text):
                       "explanation": "Tin nhắn chèn rất nhiều ký tự lạ giữa các chữ, "
                                      "dấu hiệu cố tình lách bộ lọc lừa đảo."})
         score += 20
+    extra, extra_score = _lookalike_signals(text)
+    found.extend(extra)
+    score += extra_score
     return found, score
 
 ADVICE = [
@@ -306,7 +366,7 @@ def check_message(text):
             found.append({"signal": name, "explanation": explanation})
             score += weight
     domains = DOMAIN_RE.findall(str(text))
-    if domains and all(OFFICIAL_RE.search(d) for d in domains):
+    if domains and all(_is_official_domain(d) for d in domains):
         kept = [i for i in found if i["signal"] != "suspicious_link"]
         if len(kept) != len(found):
             score = max(0, score - 20)
