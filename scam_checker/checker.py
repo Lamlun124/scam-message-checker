@@ -343,6 +343,9 @@ def _obfuscation_signals(text):
     scen, scen_score = _scenario_signals(text)
     found.extend(scen)
     score += scen_score
+    known, known_score = _known_bad_signals(text)
+    found.extend(known)
+    score += known_score
     return found, score
 
 # Red-team scenario patterns (defensive): impersonation + money request,
@@ -415,6 +418,39 @@ def _scenario_signals(text):
             found.append({"signal": "scam_scenario", "explanation": explanation})
             score += weight
     return found, score
+
+
+import json as _json
+import os as _os
+
+def _load_known_bad():
+    path = _os.path.join(_os.path.dirname(__file__), "known_bad.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            return _json.load(f)
+    except Exception:
+        return []
+
+
+KNOWN_BAD = _load_known_bad()
+
+
+def _known_bad_signals(text, entries=None):
+    entries = KNOWN_BAD if entries is None else entries
+    plain = _plain(text)
+    digits = re.sub(r"\D", "", str(text))
+    found = []
+    for entry in entries:
+        value = str(entry.get("value", "")).strip().lower()
+        if not value:
+            continue
+        value_digits = re.sub(r"\D", "", value)
+        hit = value in plain or (len(value_digits) >= 8 and value_digits in digits)
+        if hit:
+            found.append({"signal": "known_scammer",
+                          "explanation": "Trùng danh sách lừa đảo đã biết: " + value +
+                                         ". " + str(entry.get("note", ""))})
+    return found, 100 if found else 0
 
 
 ADVICE = [
