@@ -1,0 +1,75 @@
+import unittest
+
+from scam_checker import check_message
+
+SCAM_MESSAGES = [
+    "Ngân hàng thông báo tài khoản bị khóa, cung cấp mã OTP để mở khóa ngay",
+    "Công an thông báo lệnh bắt, chuyển tiền vào tài khoản an toàn trong vòng 2 giờ",
+    "EVN thong bao cat dien, dong phi qua link bit.ly/dienluc de xac minh",
+    "GHN: don hang bi giu tai hai quan, nop phi hai quan truoc de nhan hang",
+    "Chúc mừng trúng thưởng, tặng quà miễn phí, đóng phí nhận thưởng để nhận",
+    "Việc nhẹ lương cao, cộng tác viên like kiếm tiền, làm nhiệm vụ nhận tiền mỗi ngày",
+    "Đầu tư crypto cam kết lợi nhuận, lãi chắc chắn 30% mỗi tháng",
+    "Vay tiền online giải ngân nhanh, vay không cần thế chấp, đóng phí giải ngân",
+    "Cài ứng dụng theo file APK, bật trợ năng và chia sẻ màn hình để xác minh",
+    "Mẹ ơi con đang cần tiền, chuyển gấp giúp con, đừng gọi lại",
+    "VNeID yeu cau cap nhat, cung cap so CCCD va ma OTP tai vneid-update.xyz",
+    "Phạt nguội giao thông, nộp phí trước qua link, liên hệ số 0912345678",
+]
+
+NORMAL_MESSAGES = [
+    "Nhắc bạn lịch hẹn khám sức khỏe sáng mai lúc 8 giờ, mang thẻ bảo hiểm y tế.",
+    "Đơn hàng của bạn sẽ giao vào chiều nay, shipper sẽ gọi trước khi đến.",
+    "Họp lớp vào chủ nhật tuần này lúc 9 giờ tại quán cà phê cũ nhé.",
+    "Hóa đơn điện tháng này đã có trong ứng dụng, bạn kiểm tra khi rảnh.",
+    "Chúc mừng sinh nhật, chúc bạn nhiều sức khỏe và niềm vui.",
+]
+
+
+class CheckMessageTest(unittest.TestCase):
+    def test_fake_bank_otp_is_high(self):
+        result = check_message(SCAM_MESSAGES[0])
+        self.assertEqual(result["level"], "high")
+        names = [s["signal"] for s in result["signals"]]
+        self.assertIn("otp_password", names)
+
+    def test_scam_corpus_never_low(self):
+        for message in SCAM_MESSAGES:
+            with self.subTest(message=message):
+                self.assertIn(check_message(message)["level"],
+                              ("suspicious", "high"))
+
+    def test_normal_corpus_stays_low(self):
+        for message in NORMAL_MESSAGES:
+            with self.subTest(message=message):
+                self.assertEqual(check_message(message)["level"], "low")
+
+    def test_dangerous_combo_forces_high(self):
+        result = check_message("Cung cấp mã OTP và chuyển tiền ngay")
+        self.assertEqual(result["level"], "high")
+
+    def test_international_scams_never_low(self):
+        messages = [
+            "Your bank account has been locked. Share the verification code to verify immediately",
+            "USPS: package held, pay customs fee at bit.ly/usps-fee",
+            "IRS tax refund pending, confirm your password to claim",
+            "Pay with gift card or wire transfer now, do not tell anyone",
+            "Crypto investment, guaranteed profit, double your money risk-free",
+            "Microsoft support detected a virus, allow remote access now",
+        ]
+        for message in messages:
+            with self.subTest(message=message):
+                self.assertIn(check_message(message)["level"],
+                              ("suspicious", "high"))
+
+    def test_normal_english_stays_low(self):
+        result = check_message(
+            "Reminder: your dentist appointment is tomorrow at 9am.")
+        self.assertEqual(result["level"], "low")
+
+    def test_advice_always_present(self):
+        self.assertTrue(check_message("Xin chào")["advice"])
+
+
+if __name__ == "__main__":
+    unittest.main()
