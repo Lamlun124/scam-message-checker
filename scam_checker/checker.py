@@ -222,10 +222,19 @@ DOMAIN_RE = re.compile(
     re.IGNORECASE)
 
 
+_HOMOGLYPHS = str.maketrans({
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x",
+    "і": "i", "ј": "j", "ѕ": "s", "һ": "h", "ԁ": "d", "ɡ": "g", "ɩ": "i",
+})
+_LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s",
+                       "7": "t", "@": "a", "$": "s"})
+
+
 def _squash(text):
-    text = unicodedata.normalize("NFD", str(text).lower())
+    text = str(text).lower().translate(_HOMOGLYPHS)
+    text = unicodedata.normalize("NFD", text)
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
-    text = text.replace("đ", "d")
+    text = text.replace("đ", "d").translate(_LEET)
     return re.sub(r"[^a-z0-9]", "", text)
 
 
@@ -238,7 +247,10 @@ def _obfuscation_signals(text):
             found.append({"signal": "obfuscated_" + keyword,
                           "explanation": explanation})
             score += weight
-    if DOMAIN_RE.search(str(text)):
+    defanged = re.sub(r"hxxps?", "https", str(text), flags=re.IGNORECASE)
+    defanged = defanged.replace("[.]", ".").replace("(.)", ".")
+    defanged = re.sub(r"\s+dot\s+", ".", defanged, flags=re.IGNORECASE)
+    if DOMAIN_RE.search(defanged):
         found.append({"signal": "strange_domain",
                       "explanation": "Có đường link/tên miền lạ trong tin nhắn. "
                                      "Đừng bấm vào khi chưa rõ nguồn."})
