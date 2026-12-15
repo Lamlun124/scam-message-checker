@@ -463,7 +463,8 @@ def check_phone_or_account(value):
             "Số lặp lại bất thường, hay gặp ở số giả hoặc số rác.")
     if digits in ("0123456789", "0987654321", "1234567890"):
         add("sequential_digits", 25, "Dãy số liên tục, gần như chắc chắn không phải số thật của cơ quan hay ngân hàng.")
-    if 8 <= len(digits) <= 19 and not (len(digits) == 10 and digits.startswith("0")):
+    phone_shaped = (len(digits) == 10 and digits.startswith("0")) or (len(digits) == 11 and digits.startswith("84"))
+    if 8 <= len(digits) <= 19 and not phone_shaped:
         add("account_like", 10,
             "Trông giống số tài khoản. Công cụ không tra được chủ tài khoản, hãy đối chiếu tên người nhận hiện trong ứng dụng ngân hàng trước khi chuyển.")
     if len(digits) < 8:
