@@ -244,6 +244,16 @@ _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s",
                        "7": "t", "@": "a", "$": "s"})
 
 
+FUZZY_SQUASH = [
+    (r"khuyen.{0,8}mai", 15, "Giấu chuyện khuyến mãi bằng ký tự chèn giữa chữ."),
+    (r"dac.{0,8}biet", 10, "Giấu ưu đãi đặc biệt bằng ký tự chèn giữa chữ."),
+    (r"ca.{0,4}do", 15, "Giấu chuyện cá độ bằng ký tự chèn giữa chữ."),
+    (r"nop.{0,8}tien", 25, "Giấu yêu cầu nộp tiền bằng ký tự chèn giữa chữ."),
+    (r"chuyen.{0,8}tien", 25, "Giấu yêu cầu chuyển tiền bằng ký tự chèn giữa chữ."),
+    (r"trung.{0,8}thuong", 20, "Giấu chuyện trúng thưởng bằng ký tự chèn giữa chữ."),
+]
+
+
 def _squash(text):
     text = str(text).lower().translate(_HOMOGLYPHS)
     text = unicodedata.normalize("NFD", text)
@@ -326,6 +336,10 @@ def _obfuscation_signals(text):
             found.append({"signal": "obfuscated_" + keyword,
                           "explanation": explanation})
             score += weight
+    for pattern, weight, explanation in FUZZY_SQUASH:
+        if re.search(pattern, squashed):
+            found.append({"signal": "fuzzy_hidden_keyword", "explanation": explanation})
+            score += weight
     defanged = re.sub(r"hxxps?", "https", str(text), flags=re.IGNORECASE)
     defanged = defanged.replace("[.]", ".").replace("(.)", ".")
     defanged = re.sub(r"\s+dot\s+", ".", defanged, flags=re.IGNORECASE)
@@ -404,6 +418,10 @@ SCENARIOS = [
      40, "Yêu cầu cài phần mềm điều khiển từ xa để hỗ trợ ngân hàng là dấu hiệu chiếm quyền điện thoại/máy tính."),
     (r"(giam doc|sep).*(chuyen gap|hoan lai|dang hop)",
      35, "Giả danh sếp giục chuyển tiền gấp là chiêu lừa đảo trong doanh nghiệp, gọi xác nhận trực tiếp."),
+    (r"(ca do|nha cai|tai xiu|xo so|lo de|casino|slot|ban ca|keo bong)",
+     35, "Cờ bạc mạng: cá độ, nhà cái, tài xỉu, xổ số, casino là hoạt động bị cấm và thường kèm lừa đảo nạp tiền không rút được."),
+    (r"(khuyen mai|hoan tra|tang).*(nap dau|nap tien|nap.*rut)",
+     35, "Khuyến mãi nạp đầu, hoàn trả khi nạp là mồi của trang cờ bạc/lừa đảo, nạp vào thường không rút ra được."),
     (r"(vay online|duyet.*5 phut).*(phi ho so|dong phi truoc)",
      35, "Vay duyệt siêu nhanh nhưng bắt đóng phí hồ sơ trước là dấu hiệu lừa đảo cho vay."),
 ]
