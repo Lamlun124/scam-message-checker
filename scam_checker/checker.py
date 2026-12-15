@@ -215,6 +215,15 @@ SQUASH_KEYWORDS = [
     ("xacminh", 10, "Nhắc tới xác minh trong tin nhắn bị làm rối chữ."),
 ]
 
+
+OFFICIAL_RE = re.compile(
+    r"(?:[a-z0-9-]+\.)*(?:vietcombank\.com\.vn|bidv\.com\.vn|"
+    r"vietinbank\.vn|agribank\.com\.vn|techcombank\.com\.vn|"
+    r"mbbank\.com\.vn|acb\.com\.vn|vpbank\.com\.vn|tpb\.vn|"
+    r"sacombank\.com\.vn|hdbank\.com\.vn|vib\.com\.vn|"
+    r"gov\.vn|momo\.vn|zalopay\.vn|shopee\.vn|lazada\.vn|tiki\.vn)\b",
+    re.IGNORECASE)
+
 DOMAIN_RE = re.compile(
     r"(?:https?://)?(?:[a-z0-9-]{2,}\.)+(?:com|vn|net|org|info|xyz|top|click|"
     r"online|site|vip|live|buzz|bid|win|loan|work|fun|icu|monster|quest|"
@@ -250,7 +259,16 @@ def _obfuscation_signals(text):
     defanged = re.sub(r"hxxps?", "https", str(text), flags=re.IGNORECASE)
     defanged = defanged.replace("[.]", ".").replace("(.)", ".")
     defanged = re.sub(r"\s+dot\s+", ".", defanged, flags=re.IGNORECASE)
-    if DOMAIN_RE.search(defanged):
+    official = re.search(
+        r"(?:[a-z0-9-]+\.)*(?:vietcombank\.com\.vn|bidv\.com\.vn|"
+        r"vietinbank\.vn|agribank\.com\.vn|techcombank\.com\.vn|"
+        r"mbbank\.com\.vn|acb\.com\.vn|vpbank\.com\.vn|tpb\.vn|"
+        r"sacombank\.com\.vn|hdbank\.com\.vn|vib\.com\.vn|"
+        r"gov\.vn|momo\.vn|zalopay\.vn|shopee\.vn|lazada\.vn|tiki\.vn)\b",
+        defanged, re.IGNORECASE)
+    strange = DOMAIN_RE.search(defanged)
+    if strange and not (official and official.group(0).lower() in strange.group(0).lower()
+                        or official and strange.group(0).lower().endswith(official.group(0).lower())):
         found.append({"signal": "strange_domain",
                       "explanation": "Có đường link/tên miền lạ trong tin nhắn. "
                                      "Đừng bấm vào khi chưa rõ nguồn."})
@@ -287,6 +305,12 @@ def check_message(text):
         if any(re.search(pattern, normalized) for pattern in patterns):
             found.append({"signal": name, "explanation": explanation})
             score += weight
+    domains = DOMAIN_RE.findall(str(text))
+    if domains and all(OFFICIAL_RE.search(d) for d in domains):
+        kept = [i for i in found if i["signal"] != "suspicious_link"]
+        if len(kept) != len(found):
+            score = max(0, score - 20)
+            found = kept
     extra_found, extra_score = _obfuscation_signals(text)
     seen = {item["signal"] for item in found}
     for item in extra_found:
