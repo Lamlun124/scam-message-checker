@@ -213,6 +213,11 @@ SQUASH_KEYWORDS = [
     ("loinhuan", 15, "Nhắc tới lợi nhuận trong tin nhắn bị làm rối chữ."),
     ("khoataikhoan", 20, "Nội dung bị chèn ký tự lạ để giấu đe dọa khóa tài khoản."),
     ("xacminh", 10, "Nhắc tới xác minh trong tin nhắn bị làm rối chữ."),
+    ("khuyenmai", 15, "Nội dung bị chèn ký tự lạ để giấu chuyện khuyến mãi."),
+    ("dacbiet", 10, "Nhắc tới ưu đãi đặc biệt trong tin nhắn bị làm rối chữ."),
+    ("cado", 20, "Nội dung bị chèn ký tự lạ để giấu chuyện cá độ."),
+    ("tangqua", 15, "Nội dung bị chèn ký tự lạ để giấu chuyện tặng quà."),
+    ("mienphi", 10, "Nhắc tới miễn phí trong tin nhắn bị làm rối chữ."),
 ]
 
 
