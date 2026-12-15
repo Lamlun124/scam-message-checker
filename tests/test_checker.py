@@ -67,6 +67,17 @@ class CheckMessageTest(unittest.TestCase):
             "Reminder: your dentist appointment is tomorrow at 9am.")
         self.assertEqual(result["level"], "low")
 
+    def test_obfuscated_scam_with_strange_domain_is_high(self):
+        # Real sample Kuro tested 15/12/2026: punctuation stuffed between
+        # letters, hidden "nộp tiền", strange .bid domain. Was green before.
+        text = ("Uz Ba'o_Hi'em\"N,hu;Ba:nh,L'o:T'o\"1,00% No,p~Ti:en;?sj;"
+                "D,au T,rao;T:g:Ojh{MSdroh.asqd.bid\"upX-88,%-LEM_")
+        result = check_message(text)
+        self.assertEqual(result["level"], "high")
+        names = [s["signal"] for s in result["signals"]]
+        self.assertIn("strange_domain", names)
+        self.assertIn("heavy_obfuscation", names)
+
     def test_advice_always_present(self):
         self.assertTrue(check_message("Xin chào")["advice"])
 

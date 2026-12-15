@@ -199,6 +199,59 @@ DANGEROUS_COMBOS = [
     {"impersonation", "urgent_transfer"},
 ]
 
+# Obfuscation hardening: scammers insert punctuation, symbols and random
+# characters between letters to evade keyword filters, and hide links in
+# strange domains. Squash the text to plain letters and search again.
+SQUASH_KEYWORDS = [
+    ("noptien", 25, "Nội dung bị chèn ký tự lạ để giấu yêu cầu nộp tiền."),
+    ("chuyentien", 25, "Nội dung bị chèn ký tự lạ để giấu yêu cầu chuyển tiền."),
+    ("baohiem", 10, "Nhắc tới bảo hiểm trong tin nhắn bị làm rối chữ."),
+    ("trungthuong", 20, "Nội dung bị chèn ký tự lạ để giấu chuyện trúng thưởng."),
+    ("otp", 30, "Nội dung bị chèn ký tự lạ để giấu yêu cầu mã OTP."),
+    ("matkhau", 25, "Nội dung bị chèn ký tự lạ để giấu yêu cầu mật khẩu."),
+    ("dautu", 10, "Nhắc tới đầu tư trong tin nhắn bị làm rối chữ."),
+    ("loinhuan", 15, "Nhắc tới lợi nhuận trong tin nhắn bị làm rối chữ."),
+    ("khoataikhoan", 20, "Nội dung bị chèn ký tự lạ để giấu đe dọa khóa tài khoản."),
+    ("xacminh", 10, "Nhắc tới xác minh trong tin nhắn bị làm rối chữ."),
+]
+
+DOMAIN_RE = re.compile(
+    r"(?:https?://)?(?:[a-z0-9-]{2,}\.)+(?:com|vn|net|org|info|xyz|top|click|"
+    r"online|site|vip|live|buzz|bid|win|loan|work|fun|icu|monster|quest|"
+    r"sbs|cfd|bond|cc|me|io|app|link|shop|store|today|world|life)\b",
+    re.IGNORECASE)
+
+
+def _squash(text):
+    text = unicodedata.normalize("NFD", str(text).lower())
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    text = text.replace("đ", "d")
+    return re.sub(r"[^a-z0-9]", "", text)
+
+
+def _obfuscation_signals(text):
+    found = []
+    score = 0
+    squashed = _squash(text)
+    for keyword, weight, explanation in SQUASH_KEYWORDS:
+        if keyword in squashed:
+            found.append({"signal": "obfuscated_" + keyword,
+                          "explanation": explanation})
+            score += weight
+    if DOMAIN_RE.search(str(text)):
+        found.append({"signal": "strange_domain",
+                      "explanation": "Có đường link/tên miền lạ trong tin nhắn. "
+                                     "Đừng bấm vào khi chưa rõ nguồn."})
+        score += 25
+    raw = str(text)
+    symbols = sum(1 for c in raw if not c.isalnum() and not c.isspace())
+    if len(raw) >= 30 and symbols / max(len(raw), 1) > 0.18:
+        found.append({"signal": "heavy_obfuscation",
+                      "explanation": "Tin nhắn chèn rất nhiều ký tự lạ giữa các chữ, "
+                                     "dấu hiệu cố tình lách bộ lọc lừa đảo."})
+        score += 20
+    return found, score
+
 ADVICE = [
     "Không bấm vào đường link trong tin nhắn.",
     "Không cung cấp mã OTP, mật khẩu cho bất kỳ ai.",
@@ -222,6 +275,12 @@ def check_message(text):
         if any(re.search(pattern, normalized) for pattern in patterns):
             found.append({"signal": name, "explanation": explanation})
             score += weight
+    extra_found, extra_score = _obfuscation_signals(text)
+    seen = {item["signal"] for item in found}
+    for item in extra_found:
+        if item["signal"] not in seen:
+            found.append(item)
+            score += extra_score if item is extra_found[0] else 0
     score = min(score, 100)
     names = {item["signal"] for item in found}
     if score >= 55 or any(combo <= names for combo in DANGEROUS_COMBOS):
