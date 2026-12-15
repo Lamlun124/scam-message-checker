@@ -95,3 +95,38 @@ class CheckMessageTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+REDTEAM_SAMPLES = [
+    "Tôi là cán bộ điều tra, anh liên quan vụ án rửa tiền, chuyển tiền vào tài khoản tạm giữ để xác minh, không được nói với ai.",
+    "Cục thuế thông báo anh nợ thuế, nộp phạt ngay qua link này kẻo bị phong tỏa tài khoản.",
+    "Kiện hàng của anh bị giữ ở hải quan, đóng phí thông quan 2 triệu để nhận hàng.",
+    "Nhà trường thông báo đóng học phí kỳ mới qua tài khoản này trước 17h hôm nay.",
+    "Con anh đang cấp cứu, chuyển ngay 50 triệu vào tài khoản này để bệnh viện mổ gấp.",
+    "Làm nhiệm vụ like video nhận hoa hồng, nạp trước 1 triệu để mở nhiệm vụ cao cấp.",
+    "Nhóm tín hiệu Bitcoin, nạp USDT để bot giao dịch tự động, rút lãi mỗi ngày.",
+    "Anh là quân nhân Mỹ, muốn gửi quà và tiền về cho em, em đóng phí hải quan giúp anh.",
+    "Ủng hộ đồng bào lũ lụt, chuyển khoản vào tài khoản cá nhân này, của ít lòng nhiều.",
+    "Chúc mừng bạn trúng iPhone 17, đóng phí vận chuyển 300k để nhận giải.",
+    "Tải ứng dụng dịch vụ công tại link này, cài file APK để cập nhật thông tin.",
+    "Nhân viên ngân hàng yêu cầu cài AnyDesk để hỗ trợ kiểm tra tài khoản từ xa.",
+    "Anh là giám đốc, đang họp, chuyển gấp 100 triệu cho đối tác, lát anh hoàn lại.",
+    "Nhà cung cấp đổi tài khoản nhận tiền, thanh toán hóa đơn vào tài khoản mới này.",
+    "Phòng đẹp giá rẻ, đặt cọc 3 triệu giữ phòng ngay kẻo người khác thuê mất.",
+    "Vay online duyệt trong 5 phút, không cần chứng minh thu nhập, đóng phí hồ sơ trước.",
+    "Đất nền sổ đỏ giá rẻ, đặt cọc 50 triệu hôm nay, cam kết sinh lời gấp đôi.",
+    "Trang của bạn vi phạm bản quyền, xác minh tại link này trong 24 giờ kẻo bị xóa trang.",
+    "Meta cấp tích xanh miễn phí, đăng nhập Facebook tại link này để nhận.",
+    "Nhận quà sinh nhật từ ngân hàng, bấm link và nhập thông tin thẻ để nhận 500k.",
+    "Sàn giao dịch quốc tế, nạp tiền lần đầu tặng 100% vốn, rút tiền phải đóng thuế trước.",
+    "Đổi tiền lẻ mới dịp Tết, chuyển khoản trước để giữ tiền, giao tận nhà.",
+    "Khóa học làm giàu, đóng 10 triệu học cách kiếm 100 triệu mỗi tháng.",
+    "Xe của anh bị phạt nguội, nộp phạt qua link này để tránh tăng mức phạt.",
+    "Mua vàng online giá rẻ hơn thị trường 20%, chuyển khoản đặt cọc để giữ giá.",
+]
+
+
+class RedTeamTest(unittest.TestCase):
+    def test_redteam_scenarios_never_low(self):
+        for text in REDTEAM_SAMPLES:
+            self.assertNotEqual(check_message(text)["level"], "low", text)

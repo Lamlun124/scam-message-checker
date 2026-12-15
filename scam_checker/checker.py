@@ -340,7 +340,82 @@ def _obfuscation_signals(text):
     extra, extra_score = _lookalike_signals(text)
     found.extend(extra)
     score += extra_score
+    scen, scen_score = _scenario_signals(text)
+    found.extend(scen)
+    score += scen_score
     return found, score
+
+# Red-team scenario patterns (defensive): impersonation + money request,
+# emergency transfer, deposit-before-receipt, too-good returns, fake
+# verification/login pages. Written from the defender side to catch the
+# shape of common scams, not any single wording.
+SCENARIOS = [
+    (r"(hoc phi|giu cho|trung tuyen).*(chuyen|dong|nop|tai khoan)",
+     35, "Đóng học phí/giữ chỗ qua tài khoản được gửi trong tin nhắn, cần kiểm chứng với nhà trường qua kênh chính thức."),
+    (r"(cap cuu|tai nan|mo gap|benh vien).*(chuyen|gui).*(trieu|tien|tai khoan)",
+     40, "Chuyện cấp cứu giục chuyển tiền gấp là chiêu giả người thân/bệnh viện rất phổ biến, gọi trực tiếp kiểm chứng trước."),
+    (r"(nhiem vu|like video|hoa hong).*(nap|dong|truoc)",
+     40, "Làm nhiệm vụ nhận hoa hồng nhưng phải nạp tiền trước là dấu hiệu lừa đảo việc làm online."),
+    (r"(bitcoin|crypto|usdt|bot giao dich).*(nap|loi|lai|rut)",
+     35, "Nạp tiền điện tử cho bot/nhóm tín hiệu hứa lãi là rủi ro lừa đảo đầu tư."),
+    (r"(ung ho|tu thien|lu lut).*(tai khoan ca nhan|chuyen khoan)",
+     30, "Kêu gọi từ thiện chuyển vào tài khoản cá nhân cần kiểm chứng tổ chức đứng ra."),
+    (r"(doi tai khoan|tai khoan moi|tai khoan nhan tien)",
+     35, "Thông báo đổi tài khoản nhận tiền là chiêu chiếm đoạt thanh toán, xác nhận lại qua kênh quen thuộc."),
+    (r"(dat coc|giu phong|giu ve|giu gia|giu suat)",
+     30, "Giục đặt cọc giữ chỗ/giữ vé/giữ giá trước khi gặp mặt, xem hàng thật là rủi ro mất cọc."),
+    (r"(dat nen|so do).*(dat coc|sinh loi|gap doi)",
+     40, "Đất giá rẻ giục đặt cọc kèm cam kết sinh lời là dấu hiệu lừa đảo bất động sản."),
+    (r"(vi pham ban quyen|bi xoa trang|xoa tai khoan).*(xac minh|link|24 gio)",
+     40, "Đe dọa xóa trang/tài khoản rồi dẫn tới link xác minh là chiêu chiếm tài khoản."),
+    (r"(tich xanh|meta).*(dang nhap|link|mien phi)",
+     40, "Cấp tích xanh miễn phí qua link đăng nhập là chiêu đánh cắp tài khoản mạng xã hội."),
+    (r"(qua sinh nhat|nhan qua|tang).*(thong tin the|nhap.*the|link)",
+     35, "Nhận quà mà phải nhập thông tin thẻ qua link là dấu hiệu đánh cắp thông tin thẻ."),
+    (r"(san giao dich|nap tien).*(tang.*von|dong thue.*rut|rut tien.*thue)",
+     40, "Sàn tặng vốn rồi bắt đóng thuế/phí mới cho rút tiền là chiêu sàn giả."),
+    (r"(doi tien|tien le).*(chuyen khoan truoc|giu tien)",
+     35, "Đổi tiền mà phải chuyển khoản trước để giữ tiền là rủi ro lừa đảo."),
+    (r"(lam giau|kiem \d+ trieu).*(dong|hoc phi|khoa hoc)",
+     30, "Khóa học hứa thu nhập lớn bất thường cần kiểm chứng kỹ trước khi đóng tiền."),
+    (r"(vang.*re hon|gia re hon thi truong).*(chuyen khoan|dat coc)",
+     40, "Vàng/hàng giá rẻ hơn thị trường nhiều và giục chuyển khoản đặt cọc là dấu hiệu lừa đảo."),
+    (r"(can bo dieu tra|cong an|vien kiem sat|toa an).*(chuyen tien|tai khoan tam giu|khong duoc noi)",
+     45, "Giả danh cơ quan điều tra giục chuyển tiền và giữ bí mật là chiêu lừa đảo kinh điển, cơ quan thật không làm việc kiểu này."),
+    (r"(cuc thue|no thue|phat nguoi).*(nop.*link|phong toa|tranh tang)",
+     35, "Thông báo thuế/phạt giục nộp qua link lạ cần kiểm chứng trên cổng dịch vụ công chính thức."),
+    (r"(hai quan|thong quan).*(dong phi|nop phi|chuyen)",
+     35, "Đóng phí hải quan/thông quan qua tin nhắn để nhận kiện hàng là chiêu lừa đảo phổ biến."),
+    (r"(quan nhan|si quan).*(gui qua|dong phi|hai quan)",
+     35, "Người yêu qua mạng gửi quà rồi nhờ đóng phí hải quan là chiêu lừa tình lấy tiền."),
+    (r"(trung.*iphone|trung thuong|nhan giai).*(dong phi|phi van chuyen)",
+     35, "Trúng thưởng mà phải đóng phí trước để nhận giải là dấu hiệu lừa đảo."),
+    (r"(cai.*apk|tai ung dung.*link|cai file)",
+     35, "Cài ứng dụng từ link/file lạ ngoài kho ứng dụng chính thức có thể chứa mã độc đánh cắp tài khoản."),
+    (r"(anydesk|teamviewer|dieu khien tu xa|chia se man hinh)",
+     40, "Yêu cầu cài phần mềm điều khiển từ xa để hỗ trợ ngân hàng là dấu hiệu chiếm quyền điện thoại/máy tính."),
+    (r"(giam doc|sep).*(chuyen gap|hoan lai|dang hop)",
+     35, "Giả danh sếp giục chuyển tiền gấp là chiêu lừa đảo trong doanh nghiệp, gọi xác nhận trực tiếp."),
+    (r"(vay online|duyet.*5 phut).*(phi ho so|dong phi truoc)",
+     35, "Vay duyệt siêu nhanh nhưng bắt đóng phí hồ sơ trước là dấu hiệu lừa đảo cho vay."),
+]
+
+
+def _plain(text):
+    text = unicodedata.normalize("NFD", str(text).lower())
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    return text.replace("đ", "d")
+
+
+def _scenario_signals(text):
+    plain = _plain(text)
+    found, score = [], 0
+    for pattern, weight, explanation in SCENARIOS:
+        if re.search(pattern, plain):
+            found.append({"signal": "scam_scenario", "explanation": explanation})
+            score += weight
+    return found, score
+
 
 ADVICE = [
     "Không bấm vào đường link trong tin nhắn.",
